@@ -60,7 +60,7 @@
       <div class="bg-white rounded-xl p-4 shadow-sm border-r-4 border-purple-600">
         <div class="text-xs font-semibold text-slate-500">חוב הוועד למנהלת</div>
         <div id="kpiManager" class="text-2xl font-extrabold text-purple-700 mt-1">0 ₪</div>
-        <div class="text-[11px] text-slate-400 mt-1">החזרים + דמי ניהול</div>
+        <div class="text-[11px] text-slate-400 mt-1">החזרים + דמי ניהול נטו</div>
       </div>
 
       <!-- Net Available -->
@@ -127,7 +127,7 @@
       <div class="flex flex-wrap justify-between items-center gap-2">
         <div>
           <h2 class="text-lg font-bold text-slate-800">ניהול דיירים וגבייה</h2>
-          <p class="text-xs text-slate-500">טיפ: אפשר ללחוץ ישירות על שם הדייר כדי לערוך אותו על המקום, או ללחוץ על כפתור "ערוך".</p>
+          <p class="text-xs text-slate-500">טיפ: לחיצה על שם הדייר עורכת אותו במקום. אפשר לסמן "דירת מנהלת" לדירות ששייכות למנהלת הוועד.</p>
         </div>
         <button onclick="openModal('tenantModal')" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">+ הוסף דירה</button>
       </div>
@@ -143,9 +143,10 @@
             <tr>
               <th class="p-3">דירה</th>
               <th class="p-3">שם הדייר (לחיצה לעריכה)</th>
+              <th class="p-3 text-center">דירת מנהלת</th>
               <th class="p-3">תעריף חודשי</th>
               <th class="p-3">סה"כ שולם / קוזז</th>
-              <th class="p-3">חודשים מלאים שנסגרו</th>
+              <th class="p-3">חודשים מלאים</th>
               <th class="p-3">עודף / זכות</th>
               <th class="p-3">פעולות</th>
             </tr>
@@ -157,11 +158,11 @@
 
     <!-- TAB 3: MANAGER LEDGER -->
     <section id="tab-manager" class="hidden space-y-4">
-      <div class="bg-white rounded-xl p-5 shadow-sm space-y-4">
+      <div class="bg-white rounded-xl p-5 shadow-sm space-y-5">
         <div class="flex flex-wrap justify-between items-center gap-3">
           <div>
             <h2 class="text-lg font-bold text-slate-800">כרטסת התחשבנות מנהלת הוועד</h2>
-            <p class="text-sm text-slate-500">מעקב אוטומטי אחר הוצאות ששולמו מהכיס, דמי ניהול וקיזוז וועד הבית העצמי.</p>
+            <p class="text-sm text-slate-500">חיבור מלא בין דמי הניהול, הוצאות מהכיס הפרטי, ותשלומי וועד הבית של כל הדירות שבבעלות המנהלת.</p>
           </div>
           <button onclick="openModal('reimburseModal')" class="bg-purple-700 hover:bg-purple-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">בצע החזר מהקופה למנהלת</button>
         </div>
@@ -181,9 +182,26 @@
           </div>
         </div>
 
-        <div class="pt-3 border-t flex flex-wrap gap-2">
-          <button onclick="addMonthlyManagementFee()" class="bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-3 py-1.5 rounded-lg text-sm font-medium">
-            + רשום דמי ניהול חודשיים (בניכוי וועד בית עצמי)
+        <!-- Manager Apartments Selection -->
+        <div class="border border-purple-200 bg-purple-50/40 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-purple-900">הדירות של המנהלת (לקיזוז מול דמי ניהול)</h3>
+              <p class="text-xs text-slate-600">סמני את כל הדירות ששייכות למנהלת הוועד. סכום הוועד שלהן יקוזז אוטומטית מדמי הניהול.</p>
+            </div>
+            <span id="mgrAptSummary" class="text-xs font-bold bg-purple-100 text-purple-800 px-3 py-1 rounded-full">0 דירות נבחרו (0 ₪ לחודש)</span>
+          </div>
+          <div id="mgrApartmentsList" class="flex flex-wrap gap-2 max-h-48 overflow-y-auto pt-1"></div>
+        </div>
+
+        <!-- Monthly Net Preview & Action -->
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="text-sm text-blue-900 space-y-0.5">
+            <div id="mgrMonthlyFormula" class="font-bold">דמי ניהול חודשיים (0 ₪) − דירות המנהלת (0 ₪) = 0 ₪ נטו</div>
+            <div class="text-xs text-blue-700">לחיצה על הכפתור תזכה את המנהלת בנטו ותסמן אוטומטית שכל הדירות שלה שילמו את החודש (ללא תזרים מזויף בבנק).</div>
+          </div>
+          <button onclick="addMonthlyManagementFee()" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm whitespace-nowrap">
+            + רשום דמי ניהול וקיזוז חודשי
           </button>
         </div>
       </div>
@@ -262,6 +280,7 @@
         <option value="מזומן">מזומן (קופת מזומן)</option>
         <option value="אשראי">כרטיס אשראי (בנק)</option>
         <option value="צ'ק">צ'ק (בנק)</option>
+        <option value="קיזוז דמי ניהול">קיזוז דמי ניהול (ללא תזרים בקופה)</option>
       </select>
       <input id="incNote" type="text" placeholder="הערה (אופציונלי)" class="w-full border rounded-lg px-3 py-2 text-sm" />
       <div class="flex justify-end gap-2 pt-2">
@@ -302,6 +321,7 @@
           <option value="מזומן">מזומן (קופת מזומן)</option>
           <option value="אשראי">כרטיס אשראי (בנק)</option>
           <option value="צ'ק">צ'ק (בנק)</option>
+          <option value="קיזוז דמי ניהול">קיזוז דמי ניהול (ללא תזרים בקופה)</option>
           <option value="">לא צוין</option>
         </select>
       </div>
@@ -346,6 +366,10 @@
       <input id="tNum" type="text" placeholder="מספר דירה (לדוגמה: 1)" class="w-full border rounded-lg px-3 py-2 text-sm" />
       <input id="tName" type="text" placeholder="שם הדייר / בעל הנכס" class="w-full border rounded-lg px-3 py-2 text-sm" />
       <input id="tFee" type="number" placeholder="תעריף חודשי (ברירת מחדל 115)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <label class="flex items-center gap-2 text-sm text-purple-800 cursor-pointer">
+        <input id="tIsManager" type="checkbox" class="rounded" />
+        <span>דירת מנהלת (לקיזוז מול דמי ניהול)</span>
+      </label>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeModal('tenantModal')" class="px-4 py-2 text-sm text-slate-600">ביטול</button>
         <button onclick="submitTenant()" class="bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">הוסף</button>
@@ -370,6 +394,10 @@
         <label class="block text-xs text-slate-500 mb-1">תעריף חודשי (₪)</label>
         <input id="etFee" type="number" class="w-full border rounded-lg px-3 py-2 text-sm" />
       </div>
+      <label class="flex items-center gap-2 text-sm text-purple-800 cursor-pointer pt-1">
+        <input id="etIsManager" type="checkbox" class="rounded" />
+        <span>דירת מנהלת (לקיזוז מול דמי ניהול)</span>
+      </label>
       <div class="flex justify-between items-center pt-2">
         <button onclick="deleteTenantFromModal()" class="text-rose-600 hover:text-rose-800 text-xs font-semibold">מחק דירה</button>
         <div class="flex gap-2">
@@ -464,6 +492,14 @@
       renderAll();
     }
 
+    function getManagerTenants() {
+      return state.tenants.filter(t => !!t.isManager);
+    }
+
+    function getManagerMonthlyApartmentsTotal() {
+      return getManagerTenants().reduce((sum, t) => sum + Number(t.fee || state.settings.monthlyFee || 115), 0);
+    }
+
     function computeMetrics() {
       let bank = Number(state.settings.openingBank || 0);
       let cash = Number(state.settings.openingCash || 0);
@@ -474,9 +510,16 @@
       state.transactions.forEach(t => {
         const amt = Number(t.amount || 0);
         const isCash = t.method === 'מזומן';
+        const isOffset = t.method === 'קיזוז דמי ניהול';
 
         if (t.type === 'income' && t.status === 'paid') {
-          if (isCash) cash += amt; else bank += amt;
+          if (isOffset) {
+            // Offset against management fee - does not add cash/bank!
+          } else if (isCash) {
+            cash += amt;
+          } else {
+            bank += amt;
+          }
         } else if (t.type === 'expense') {
           if (t.status === 'open') {
             openPayables += amt;
@@ -518,7 +561,41 @@
 
       renderLedger();
       renderTenants();
+      renderManagerApartments();
       populateTenantSelects();
+    }
+
+    function renderManagerApartments() {
+      const mgrApts = getManagerTenants();
+      const totalMgrFees = getManagerMonthlyApartmentsTotal();
+      const mgmtFee = Number(state.settings.mgmtFee || 0);
+      const net = mgmtFee - totalMgrFees;
+
+      document.getElementById('mgrAptSummary').textContent = `${mgrApts.length} דירות נבחרו (${totalMgrFees.toLocaleString()} ₪ לחודש)`;
+      document.getElementById('mgrMonthlyFormula').textContent =
+        `דמי ניהול חודשיים (${mgmtFee.toLocaleString()} ₪) − דירות המנהלת (${totalMgrFees.toLocaleString()} ₪) = ${net.toLocaleString()} ₪ נטו`;
+
+      const container = document.getElementById('mgrApartmentsList');
+      if (state.tenants.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-400">טרם הוגדרו דירות.</span>`;
+        return;
+      }
+
+      container.innerHTML = state.tenants.map(ten => {
+        const fee = Number(ten.fee || state.settings.monthlyFee || 115);
+        const checked = ten.isManager ? 'checked' : '';
+        return `<label class="flex items-center gap-1.5 bg-white border ${ten.isManager ? 'border-purple-500 bg-purple-50 text-purple-900 font-semibold' : 'border-slate-200 text-slate-700'} px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition">
+          <input type="checkbox" ${checked} onchange="toggleManagerApt('${ten.id}', this.checked)" class="rounded text-purple-600" />
+          <span>דירה ${ten.num} (${ten.name}) - ${fee} ₪</span>
+        </label>`;
+      }).join('');
+    }
+
+    function toggleManagerApt(tid, isChecked) {
+      const ten = state.tenants.find(t => t.id === tid);
+      if (!ten) return;
+      ten.isManager = isChecked;
+      saveToCloud();
     }
 
     function renderLedger() {
@@ -577,7 +654,7 @@
       });
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">לא נמצאו דירות תואמות.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">לא נמצאו דירות תואמות.</td></tr>`;
         return;
       }
 
@@ -588,7 +665,7 @@
           .reduce((sum, t) => sum + Number(t.amount || 0), 0);
         const months = Math.floor(totalPaid / fee);
         const remainder = totalPaid % fee;
-        return `<tr>
+        return `<tr class="${ten.isManager ? 'bg-purple-50/40' : ''}">
           <td class="p-3 font-bold">דירה ${ten.num}</td>
           <td class="p-3">
             <span id="name_span_${ten.id}" onclick="startInlineEdit('${ten.id}')" class="cursor-pointer hover:bg-blue-50 hover:text-blue-800 px-1.5 py-0.5 rounded transition" title="לחצי לעריכה מהירה">
@@ -598,6 +675,9 @@
               class="hidden border border-blue-400 rounded px-2 py-0.5 text-sm w-44 focus:outline-none focus:ring-2 focus:ring-blue-300"
               onblur="saveInlineEdit('${ten.id}')"
               onkeydown="if(event.key==='Enter') this.blur(); if(event.key==='Escape') cancelInlineEdit('${ten.id}');" />
+          </td>
+          <td class="p-3 text-center">
+            <input type="checkbox" ${ten.isManager ? 'checked' : ''} onchange="toggleManagerApt('${ten.id}', this.checked)" title="דירת מנהלת לקיזוז דמי ניהול" class="w-4 h-4 cursor-pointer accent-purple-600" />
           </td>
           <td class="p-3">${fee} ₪</td>
           <td class="p-3 font-semibold text-emerald-700">${totalPaid.toLocaleString()} ₪</td>
@@ -645,6 +725,7 @@
       document.getElementById('etNum').value = ten.num;
       document.getElementById('etName').value = ten.name;
       document.getElementById('etFee').value = ten.fee || state.settings.monthlyFee || 115;
+      document.getElementById('etIsManager').checked = !!ten.isManager;
       openModal('editTenantModal');
     }
 
@@ -659,6 +740,7 @@
       ten.num = num;
       ten.name = name;
       ten.fee = fee;
+      ten.isManager = document.getElementById('etIsManager').checked;
       closeModal('editTenantModal');
       saveToCloud();
     }
@@ -823,11 +905,13 @@
       const num = document.getElementById('tNum').value.trim();
       const name = document.getElementById('tName').value.trim();
       const fee = Number(document.getElementById('tFee').value || state.settings.monthlyFee || 115);
+      const isManager = document.getElementById('tIsManager').checked;
       if (!num || !name) return alert('יש למלא מספר דירה ושם');
-      state.tenants.push({ id: 'ten_' + Date.now(), num, name, fee });
+      state.tenants.push({ id: 'ten_' + Date.now(), num, name, fee, isManager });
       closeModal('tenantModal');
       document.getElementById('tNum').value = '';
       document.getElementById('tName').value = '';
+      document.getElementById('tIsManager').checked = false;
       saveToCloud();
     }
 
@@ -851,10 +935,33 @@
 
     function addMonthlyManagementFee() {
       const mgmt = Number(state.settings.mgmtFee || 0);
-      const ownFee = Number(state.settings.monthlyFee || 0);
-      const net = mgmt - ownFee;
-      if (!confirm(`לזכות את כרטסת המנהלת בסכום נטו של ${net} ₪ (${mgmt} ₪ דמי ניהול פחות ${ownFee} ₪ וועד עצמי)?`)) return;
-      state.managerAdjustments.push({ id: 'adj_' + Date.now(), date: todayStr(), amount: net });
+      const mgrApts = getManagerTenants();
+      const ownTotal = getManagerMonthlyApartmentsTotal();
+      const net = mgmt - ownTotal;
+      const aptNames = mgrApts.map(a => `דירה ${a.num} (${a.fee || state.settings.monthlyFee || 115} ₪)`).join(', ');
+      const msg = mgrApts.length > 0
+        ? `לזכות את כרטסת המנהלת בסכום נטו של ${net} ₪?\n(${mgmt} ₪ דמי ניהול פחות ${ownTotal} ₪ עבור: ${aptNames})\n\n* יירשם אוטומטית תשלום "קיזוז דמי ניהול" לכל אחת מהדירות של המנהלת (ללא שינוי ביתרת הבנק/מזומן).`
+        : `לא סומנו דירות מנהלת. לזכות את כרטסת המנהלת בסכום מלא של ${mgmt} ₪?`;
+      if (!confirm(msg)) return;
+
+      const dt = todayStr();
+      state.managerAdjustments.push({ id: 'adj_' + Date.now(), date: dt, amount: net, note: `דמי ניהול נטו (${mgmt} - ${ownTotal})` });
+
+      mgrApts.forEach((ten, idx) => {
+        const fee = Number(ten.fee || state.settings.monthlyFee || 115);
+        state.transactions.push({
+          id: 'tx_' + Date.now() + '_' + idx,
+          date: dt,
+          type: 'income',
+          desc: `קיזוז דמי ניהול - דירה ${ten.num} (${ten.name})`,
+          amount: fee,
+          status: 'paid',
+          method: 'קיזוז דמי ניהול',
+          source: `דירה ${ten.num}`,
+          tenantId: ten.id
+        });
+      });
+
       saveToCloud();
     }
 
@@ -867,7 +974,6 @@
       alert('ההגדרות נשמרו לענן!');
     }
 
-    // === Export Real Multi-Sheet Excel (.xlsx) Directly from Live DB ===
     function exportToExcel() {
       if (typeof XLSX === 'undefined') {
         alert('ספריית האקסל עדיין נטענת, נסי שוב בעוד שנייה.');
@@ -877,7 +983,6 @@
       const m = computeMetrics();
       const wb = XLSX.utils.book_new();
 
-      // Sheet 1: סיכום ודשבורד
       const sumData = [
         ['דוח וגיבוי כספי - וועד בית', '', ''],
         ['תאריך הפקה:', todayStr(), ''],
@@ -885,7 +990,7 @@
         ['מדד כספי', 'סכום (₪)', 'הערות'],
         ['יתרת פתיחה - בנק', Number(state.settings.openingBank || 0), 'מההגדרות'],
         ['יתרת פתיחה - מזומן', Number(state.settings.openingCash || 0), 'מההגדרות'],
-        ['יתרה בפועל - בנק', m.bank, 'כולל הכנסות והוצאות בנק'],
+        ['יתרה בפועל - בנק', m.bank, 'כולל הכנסות והוצאות בנק (ללא קיזוזים)'],
         ['יתרה בפועל - מזומן', m.cash, 'כולל הכנסות והוצאות מזומן'],
         ['סה"כ יתרה בקופה (בפועל)', m.total, 'בנק + מזומן'],
         ['התחייבויות פתוחות (טרם שולם)', m.openPayables, 'הוצאות פתוחות'],
@@ -896,27 +1001,25 @@
         ['מספר דירות ברשימה', state.tenants.length, '']
       ];
       const wsSum = XLSX.utils.aoa_to_sheet(sumData);
-      wsSum['!cols'] = [{ wch: 30 }, { wch: 16 }, { wch: 32 }];
+      wsSum['!cols'] = [{ wch: 30 }, { wch: 16 }, { wch: 36 }];
       wsSum['!views'] = [{ RTL: true }];
       XLSX.utils.book_append_sheet(wb, wsSum, 'סיכום ודשבורד');
 
-      // Sheet 2: יומן תנועות
       const sortedTx = [...state.transactions].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       const ledRows = [['תאריך', 'סוג', 'תיאור', 'סטטוס', 'אמצעי תשלום', 'מקור מימון', 'סכום (₪)', 'סכום חתום']];
       sortedTx.forEach(t => {
         const typeLabel = t.type === 'income' ? 'הכנסה' : (t.type === 'reimburse' ? 'החזר למנהלת' : 'הוצאה');
         const statusLabel = t.status === 'paid' ? 'שולם' : 'טרם שולם';
         const amt = Number(t.amount || 0);
-        const signed = t.status !== 'paid' ? 0 : (t.type === 'income' ? amt : -amt);
+        const signed = (t.status !== 'paid' || t.method === 'קיזוז דמי ניהול') ? 0 : (t.type === 'income' ? amt : -amt);
         ledRows.push([t.date || '', typeLabel, t.desc || '', statusLabel, t.method || '', t.source || '', amt, signed]);
       });
       const wsLed = XLSX.utils.aoa_to_sheet(ledRows);
-      wsLed['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 42 }, { wch: 12 }, { wch: 16 }, { wch: 14 }, { wch: 12 }, { wch: 12 }];
+      wsLed['!cols'] = [{ wch: 12 }, { wch: 14 }, { wch: 42 }, { wch: 12 }, { wch: 18 }, { wch: 14 }, { wch: 12 }, { wch: 12 }];
       wsLed['!views'] = [{ RTL: true }];
       XLSX.utils.book_append_sheet(wb, wsLed, 'יומן תנועות');
 
-      // Sheet 3: דיירים וגבייה
-      const tenRows = [['דירה', 'שם הדייר', 'תעריף חודשי (₪)', 'סה"כ שולם / קוזז (₪)', 'חודשים מלאים שנסגרו', 'עודף / זכות (₪)', 'צפי שנתי (₪)', 'יתרה מול שנתי (₪)']];
+      const tenRows = [['דירה', 'שם הדייר', 'דירת מנהלת', 'תעריף חודשי (₪)', 'סה"כ שולם / קוזז (₪)', 'חודשים מלאים', 'עודף / זכות (₪)', 'צפי שנתי (₪)', 'יתרה מול שנתי (₪)']];
       state.tenants.forEach(ten => {
         const fee = Number(ten.fee || state.settings.monthlyFee || 115);
         const totalPaid = state.transactions
@@ -925,32 +1028,33 @@
         const months = Math.floor(totalPaid / fee);
         const rem = totalPaid % fee;
         const annual = fee * 12;
-        tenRows.push([`דירה ${ten.num}`, ten.name, fee, totalPaid, months, rem, annual, totalPaid - annual]);
+        tenRows.push([`דירה ${ten.num}`, ten.name, ten.isManager ? 'כן' : 'לא', fee, totalPaid, months, rem, annual, totalPaid - annual]);
       });
       const wsTen = XLSX.utils.aoa_to_sheet(tenRows);
-      wsTen['!cols'] = [{ wch: 11 }, { wch: 26 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 15 }, { wch: 15 }, { wch: 16 }];
+      wsTen['!cols'] = [{ wch: 11 }, { wch: 26 }, { wch: 12 }, { wch: 16 }, { wch: 18 }, { wch: 14 }, { wch: 15 }, { wch: 15 }, { wch: 16 }];
       wsTen['!views'] = [{ RTL: true }];
       XLSX.utils.book_append_sheet(wb, wsTen, 'דיירים וגבייה');
 
-      // Sheet 4: כרטסת מנהלת
+      const mgrApts = getManagerTenants();
       const mgrRows = [
         ['כרטסת התחשבנות מנהלת הוועד', ''],
         [],
         ['סעיף', 'סכום (₪)'],
         ['הוצאות ששולמו מהכיס הפרטי', m.outOfPocket],
-        ['דמי ניהול נטו (בניכוי וועד עצמי)', m.mgmtNetCredits],
+        ['דמי ניהול נטו (בניכוי דירות המנהלת)', m.mgmtNetCredits],
         ['החזרים שכבר הועברו מהקופה', m.reimbursed],
         ['יתרה פתוחה לזכות המנהלת', m.owedToManager],
         [],
-        ['פירוט רישומי דמי ניהול:', 'סכום נטו (₪)']
+        ['דירות המנהלת המסומנות לקיזוז:', 'תעריף חודשי (₪)'],
       ];
+      mgrApts.forEach(a => mgrRows.push([`דירה ${a.num} - ${a.name}`, Number(a.fee || state.settings.monthlyFee || 115)]));
+      mgrRows.push([], ['פירוט רישומי דמי ניהול:', 'סכום נטו (₪)']);
       (state.managerAdjustments || []).forEach(a => mgrRows.push([a.date || '', Number(a.amount || 0)]));
       const wsMgr = XLSX.utils.aoa_to_sheet(mgrRows);
-      wsMgr['!cols'] = [{ wch: 34 }, { wch: 16 }];
+      wsMgr['!cols'] = [{ wch: 36 }, { wch: 18 }];
       wsMgr['!views'] = [{ RTL: true }];
       XLSX.utils.book_append_sheet(wb, wsMgr, 'כרטסת מנהלת');
 
-      // Sheet 5: הגדרות ויתרות פתיחה
       const setRows = [
         ['הגדרות ויתרות פתיחה', 'ערך'],
         ['יתרת פתיחה בבנק (₪)', Number(state.settings.openingBank || 0)],
