@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ניהול כספי וועד בית</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Heebo', sans-serif; background-color: #f3f4f6; }
+    .tab-btn.active { background-color: #1e40af; color: #fff; }
+  </style>
+</head>
+<body class="text-slate-800 pb-16">
+
+  <!-- Header -->
+  <header class="bg-blue-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">ניהול כספי וועד בית</h1>
+        <p class="text-xs text-blue-200 flex items-center gap-1.5">
+          <span id="syncDot" class="inline-block w-2.5 h-2.5 rounded-full bg-yellow-400"></span>
+          <span id="syncStatus">מתחבר לענן...</span>
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">
+          ייצוא לאקסל (CSV)
+        </button>
+        <button onclick="loadFromCloud()" class="bg-blue-700 hover:bg-blue-600 text-white text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">
+          רענון
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-3 sm:px-4 mt-4 space-y-5">
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <!-- Split Balance -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border-r-4 border-blue-700 sm:col-span-2 lg:col-span-2">
+        <div class="text-xs font-semibold text-slate-500">סה"כ יתרה בקופה (בפועל)</div>
+        <div id="kpiTotal" class="text-2xl font-extrabold text-blue-900 mt-1">0 ₪</div>
+        <div class="mt-2 pt-2 border-t border-slate-100 flex justify-between text-xs font-medium">
+          <span class="text-slate-600">בנק: <strong id="kpiBank" class="text-blue-700">0 ₪</strong></span>
+          <span class="text-slate-600">מזומן: <strong id="kpiCash" class="text-emerald-700">0 ₪</strong></span>
+        </div>
+      </div>
+
+      <!-- Open Payables -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border-r-4 border-amber-500">
+        <div class="text-xs font-semibold text-slate-500">התחייבויות פתוחות</div>
+        <div id="kpiOpen" class="text-2xl font-extrabold text-amber-600 mt-1">0 ₪</div>
+        <div class="text-[11px] text-slate-400 mt-1">הוצאות שטרם שולמו</div>
+      </div>
+
+      <!-- Owed to Manager -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border-r-4 border-purple-600">
+        <div class="text-xs font-semibold text-slate-500">חוב הוועד למנהלת</div>
+        <div id="kpiManager" class="text-2xl font-extrabold text-purple-700 mt-1">0 ₪</div>
+        <div class="text-[11px] text-slate-400 mt-1">החזרים + דמי ניהול</div>
+      </div>
+
+      <!-- Net Available -->
+      <div class="bg-white rounded-xl p-4 shadow-sm border-r-4 border-emerald-600">
+        <div class="text-xs font-semibold text-slate-500">יתרה פנויה נטו</div>
+        <div id="kpiNet" class="text-2xl font-extrabold text-emerald-700 mt-1">0 ₪</div>
+        <div class="text-[11px] text-slate-400 mt-1">אחרי חובות והתחייבויות</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex flex-wrap gap-2 bg-white p-2 rounded-xl shadow-sm">
+      <button onclick="switchTab('ledger')" id="btn-ledger" class="tab-btn active px-4 py-2 rounded-lg text-sm font-semibold transition">עו"ש ותנועות</button>
+      <button onclick="switchTab('tenants')" id="btn-tenants" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">דיירים וגבייה</button>
+      <button onclick="switchTab('manager')" id="btn-manager" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">כרטסת מנהלת</button>
+      <button onclick="switchTab('settings')" id="btn-settings" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">הגדרות ויתרות פתיחה</button>
+    </nav>
+
+    <!-- TAB 1: LEDGER -->
+    <section id="tab-ledger" class="space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <h2 class="text-lg font-bold text-slate-800">יומן תנועות (עו"ש)</h2>
+        <div class="flex gap-2">
+          <button onclick="openModal('incomeModal')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">+ הכנסה / תשלום דייר</button>
+          <button onclick="openModal('expenseModal')" class="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-sm">+ דיווח הוצאה</button>
+        </div>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="flex flex-wrap gap-2 text-sm">
+        <input id="searchLedger" type="text" oninput="renderLedger()" placeholder="🔍 חיפוש מהיר לפי שם דייר, מספר דירה או תיאור..." class="bg-white border border-slate-300 rounded-lg px-3 py-1.5 flex-1 min-w-[220px] focus:outline-none focus:ring-2 focus:ring-blue-400" />
+        <select id="filterStatus" onchange="renderLedger()" class="bg-white border border-slate-300 rounded-lg px-3 py-1.5">
+          <option value="all">כל הסטטוסים</option>
+          <option value="paid">שולם בלבד</option>
+          <option value="open">ממתין לתשלום בלבד</option>
+        </select>
+        <select id="filterType" onchange="renderLedger()" class="bg-white border border-slate-300 rounded-lg px-3 py-1.5">
+          <option value="all">הכנסות והוצאות</option>
+          <option value="income">הכנסות בלבד</option>
+          <option value="expense">הוצאות בלבד</option>
+        </select>
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="bg-slate-100 text-slate-600 text-xs">
+            <tr>
+              <th class="p-3">תאריך</th>
+              <th class="p-3">תיאור / קטגוריה</th>
+              <th class="p-3">סטטוס</th>
+              <th class="p-3">אופן תשלום</th>
+              <th class="p-3">מקור מימון</th>
+              <th class="p-3">סכום</th>
+              <th class="p-3">פעולות</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: TENANTS -->
+    <section id="tab-tenants" class="hidden space-y-4">
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">ניהול דיירים וגבייה</h2>
+          <p class="text-xs text-slate-500">טיפ: אפשר ללחוץ ישירות על שם הדייר כדי לערוך אותו על המקום, או ללחוץ על כפתור "ערוך".</p>
+        </div>
+        <button onclick="openModal('tenantModal')" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">+ הוסף דירה</button>
+      </div>
+
+      <!-- Search Tenants -->
+      <div>
+        <input id="searchTenants" type="text" oninput="renderTenants()" placeholder="🔍 חיפוש מהיר לפי שם דייר או מספר דירה..." class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm w-full sm:w-96 focus:outline-none focus:ring-2 focus:ring-blue-400" />
+      </div>
+
+      <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+        <table class="w-full text-sm text-right">
+          <thead class="bg-slate-100 text-slate-600 text-xs">
+            <tr>
+              <th class="p-3">דירה</th>
+              <th class="p-3">שם הדייר (לחיצה לעריכה)</th>
+              <th class="p-3">תעריף חודשי</th>
+              <th class="p-3">סה"כ שולם / קוזז</th>
+              <th class="p-3">חודשים מלאים שנסגרו</th>
+              <th class="p-3">עודף / זכות</th>
+              <th class="p-3">פעולות</th>
+            </tr>
+          </thead>
+          <tbody id="tenantsBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: MANAGER LEDGER -->
+    <section id="tab-manager" class="hidden space-y-4">
+      <div class="bg-white rounded-xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-800">כרטסת התחשבנות מנהלת הוועד</h2>
+            <p class="text-sm text-slate-500">מעקב אוטומטי אחר הוצאות ששולמו מהכיס, דמי ניהול וקיזוז וועד הבית העצמי.</p>
+          </div>
+          <button onclick="openModal('reimburseModal')" class="bg-purple-700 hover:bg-purple-800 text-white px-4 py-2 rounded-lg text-sm font-semibold">בצע החזר מהקופה למנהלת</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
+          <div class="bg-slate-50 p-3 rounded-lg">
+            <div class="text-xs text-slate-500">הוצאות ששולמו מהכיס הפרטי</div>
+            <div id="mgrOutOfPocket" class="text-xl font-bold text-slate-800 mt-1">0 ₪</div>
+          </div>
+          <div class="bg-slate-50 p-3 rounded-lg">
+            <div class="text-xs text-slate-500">החזרים שכבר הועברו מהקופה</div>
+            <div id="mgrReimbursed" class="text-xl font-bold text-emerald-700 mt-1">0 ₪</div>
+          </div>
+          <div class="bg-purple-50 p-3 rounded-lg border border-purple-200">
+            <div class="text-xs text-purple-700 font-semibold">יתרה פתוחה לזכות המנהלת</div>
+            <div id="mgrBalance" class="text-xl font-extrabold text-purple-800 mt-1">0 ₪</div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t flex flex-wrap gap-2">
+          <button onclick="addMonthlyManagementFee()" class="bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-3 py-1.5 rounded-lg text-sm font-medium">
+            + רשום דמי ניהול חודשיים (בניכוי וועד בית עצמי)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SETTINGS -->
+    <section id="tab-settings" class="hidden">
+      <div class="bg-white rounded-xl p-5 shadow-sm max-w-xl space-y-4">
+        <h2 class="text-lg font-bold text-slate-800">הגדרות ויתרות פתיחה</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">יתרת פתיחה בבנק (₪)</label>
+            <input id="setOpeningBank" type="number" class="w-full border rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">יתרת פתיחה במזומן (₪)</label>
+            <input id="setOpeningCash" type="number" class="w-full border rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">תעריף וועד בית חודשי ברירת מחדל (₪)</label>
+            <input id="setMonthlyFee" type="number" class="w-full border rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">דמי ניהול חודשיים למנהלת (₪)</label>
+            <input id="setMgmtFee" type="number" class="w-full border rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <button onclick="saveSettings()" class="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2 rounded-lg text-sm font-semibold">שמור הגדרות לענן</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL: EXPENSE -->
+  <div id="expenseModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-lg font-bold">דיווח הוצאה חדשה</h3>
+      <input id="expDate" type="date" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="expDesc" type="text" placeholder="תיאור (למשל: ניקיון, אינסטלטור, חשמל)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="expAmount" type="number" placeholder="סכום (₪)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <select id="expStatus" onchange="toggleExpensePaidFields()" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <option value="paid">שולם כבר</option>
+        <option value="open">ממתין לתשלום (פתוח)</option>
+      </select>
+      <div id="expPaidFields" class="space-y-3">
+        <select id="expMethod" class="w-full border rounded-lg px-3 py-2 text-sm">
+          <option value="העברה בנקאית">העברה בנקאית (בנק)</option>
+          <option value="מזומן">מזומן (קופת מזומן)</option>
+          <option value="אשראי">כרטיס אשראי (בנק)</option>
+          <option value="צ'ק">צ'ק (בנק)</option>
+        </select>
+        <select id="expSource" onchange="toggleOffsetTenant()" class="w-full border rounded-lg px-3 py-2 text-sm">
+          <option value="קופת הוועד">שולם ישירות מקופת הוועד</option>
+          <option value="כיס פרטי">שולם מהכיס הפרטי של המנהלת</option>
+          <option value="קיזוז דייר">קיזוז מול דייר בבניין</option>
+        </select>
+        <select id="expOffsetTenant" class="hidden w-full border rounded-lg px-3 py-2 text-sm"></select>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('expenseModal')" class="px-4 py-2 text-sm text-slate-600">ביטול</button>
+        <button onclick="submitExpense()" class="bg-rose-600 text-white px-4 py-2 rounded-lg text-sm font-semibold">שמור הוצאה</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INCOME -->
+  <div id="incomeModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-lg font-bold">הזנת תשלום דייר / הכנסה</h3>
+      <input id="incDate" type="date" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <select id="incTenant" onchange="updateSmartCalc()" class="w-full border rounded-lg px-3 py-2 text-sm"></select>
+      <input id="incAmount" type="number" oninput="updateSmartCalc()" placeholder="סכום ששולם (לדוגמה: 1000)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <div id="smartCalcPreview" class="text-xs bg-emerald-50 text-emerald-800 p-2.5 rounded-lg border border-emerald-200 hidden"></div>
+      <select id="incMethod" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <option value="העברה בנקאית">העברה בנקאית (בנק)</option>
+        <option value="מזומן">מזומן (קופת מזומן)</option>
+        <option value="אשראי">כרטיס אשראי (בנק)</option>
+        <option value="צ'ק">צ'ק (בנק)</option>
+      </select>
+      <input id="incNote" type="text" placeholder="הערה (אופציונלי)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('incomeModal')" class="px-4 py-2 text-sm text-slate-600">ביטול</button>
+        <button onclick="submitIncome()" class="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-semibold">שמור תשלום</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT TRANSACTION -->
+  <div id="editTxModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-lg font-bold">עריכת תנועה</h3>
+      <input id="etxId" type="hidden" />
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">תאריך</label>
+        <input id="etxDate" type="date" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">תיאור</label>
+        <input id="etxDesc" type="text" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">סכום (₪)</label>
+        <input id="etxAmount" type="number" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">סטטוס</label>
+        <select id="etxStatus" class="w-full border rounded-lg px-3 py-2 text-sm">
+          <option value="paid">שולם</option>
+          <option value="open">ממתין לתשלום (פתוח)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">אופן תשלום</label>
+        <select id="etxMethod" class="w-full border rounded-lg px-3 py-2 text-sm">
+          <option value="העברה בנקאית">העברה בנקאית (בנק)</option>
+          <option value="מזומן">מזומן (קופת מזומן)</option>
+          <option value="אשראי">כרטיס אשראי (בנק)</option>
+          <option value="צ'ק">צ'ק (בנק)</option>
+          <option value="">לא צוין</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">מקור מימון / הערת שיוך</label>
+        <input id="etxSource" type="text" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('editTxModal')" class="px-4 py-2 text-sm text-slate-600">ביטול</button>
+        <button onclick="saveEditTx()" class="bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">שמור שינויים</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MARK PAID -->
+  <div id="markPaidModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-lg font-bold">סימון הוצאה כשולמה</h3>
+      <input id="mpId" type="hidden" />
+      <input id="mpDate" type="date" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <select id="mpMethod" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <option value="העברה בנקאית">העברה בנקאית (בנק)</option>
+        <option value="מזומן">מזומן (קופת מזומן)</option>
+        <option value="אשראי">כרטיס אשראי (בנק)</option>
+        <option value="צ'ק">צ'ק (בנק)</option>
+      </select>
+      <select id="mpSource" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <option value="קופת הוועד">שולם מקופת הוועד</option>
+        <option value="כיס פרטי">שולם מהכיס הפרטי של המנהלת</option>
+      </select>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('markPaidModal')" class="px-4 py-2 text-sm text-slate-600">ביטול</button>
+        <button onclick="confirmMarkPaid()" class="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-semibold">אשר תשלום</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD TENANT -->
+  <div id="tenantModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-lg font-bold">הוספת דירה חדשה</h3>
+      <input id="tNum" type="text" placeholder="מספר דירה (לדוגמה: 1)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="tName" type="text" placeholder="שם הדייר / בעל הנכס" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="tFee" type="number" placeholder="תעריף חודשי (ברירת מחדל 115)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('tenantModal')" class="px-4 py-2 text-sm text-slate-600">ביטול</button>
+        <button onclick="submitTenant()" class="bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">הוסף</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT TENANT -->
+  <div id="editTenantModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-lg font-bold">עריכת פרטי דירה ודייר</h3>
+      <input id="etId" type="hidden" />
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">מספר דירה</label>
+        <input id="etNum" type="text" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">שם הדייר / בעל הנכס</label>
+        <input id="etName" type="text" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">תעריף חודשי (₪)</label>
+        <input id="etFee" type="number" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div class="flex justify-between items-center pt-2">
+        <button onclick="deleteTenantFromModal()" class="text-rose-600 hover:text-rose-800 text-xs font-semibold">מחק דירה</button>
+        <div class="flex gap-2">
+          <button onclick="closeModal('editTenantModal')" class="px-3 py-2 text-sm text-slate-600">ביטול</button>
+          <button onclick="saveEditTenant()" class="bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">שמור</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REIMBURSE MANAGER -->
+  <div id="reimburseModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
+      <h3 class="text-lg font-bold">החזר כספי מהקופה למנהלת</h3>
+      <input id="rbDate" type="date" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <input id="rbAmount" type="number" placeholder="סכום ההחזר (₪)" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      <select id="rbMethod" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <option value="העברה בנקאית">העברה בנקאית (בנק)</option>
+        <option value="מזומן">מזומן (קופת מזומן)</option>
+      </select>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('reimburseModal')" class="px-4 py-2 text-sm text-slate-600">ביטול</button>
+        <button onclick="submitReimburse()" class="bg-purple-700 text-white px-4 py-2 rounded-lg text-sm font-semibold">בצע החזר</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // === Supabase Config ===
+    const SUPABASE_URL = 'https://bkijtfaaquzlubecxdax.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_yifGZQpjxkYpint4tikA7A_Yz4RtVs_';
+    const RECORD_ID = 'main';
+
+    let state = {
+      settings: { openingBank: 0, openingCash: 0, monthlyFee: 115, mgmtFee: 0 },
+      tenants: [],
+      transactions: [],
+      managerAdjustments: []
+    };
+
+    const todayStr = () => new Date().toISOString().split('T')[0];
+
+    function setSyncStatus(status, colorClass) {
+      document.getElementById('syncStatus').textContent = status;
+      document.getElementById('syncDot').className = `inline-block w-2.5 h-2.5 rounded-full ${colorClass}`;
+    }
+
+    async function loadFromCloud() {
+      setSyncStatus('טוען נתונים מהענן...', 'bg-yellow-400');
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/vaad_data?id=eq.${RECORD_ID}&select=payload`, {
+          headers: { 'apikey': SUPABASE_KEY }
+        });
+        if (!res.ok) throw new Error('Network error: ' + res.status);
+        const rows = await res.json();
+        if (rows.length > 0 && rows[0].payload) {
+          state = rows[0].payload;
+          if (!state.managerAdjustments) state.managerAdjustments = [];
+        }
+        localStorage.setItem('vaad_backup', JSON.stringify(state));
+        setSyncStatus('מחובר ומסונכרן לענן', 'bg-emerald-400');
+      } catch (e) {
+        const local = localStorage.getItem('vaad_backup');
+        if (local) state = JSON.parse(local);
+        setSyncStatus('מצב לא מקוון (נתוני גיבוי מקומי)', 'bg-orange-400');
+      }
+      renderAll();
+    }
+
+    async function saveToCloud() {
+      localStorage.setItem('vaad_backup', JSON.stringify(state));
+      setSyncStatus('שומר לענן...', 'bg-yellow-400');
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/vaad_data`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify({
+            id: RECORD_ID,
+            payload: state,
+            updated_at: new Date().toISOString()
+          })
+        });
+        if (!res.ok) throw new Error('Save failed: ' + res.status);
+        setSyncStatus('נשמר בענן בהצלחה', 'bg-emerald-400');
+      } catch (e) {
+        setSyncStatus('שגיאה בשמירה לענן (נשמר מקומית)', 'bg-red-400');
+      }
+      renderAll();
+    }
+
+    function computeMetrics() {
+      let bank = Number(state.settings.openingBank || 0);
+      let cash = Number(state.settings.openingCash || 0);
+      let openPayables = 0;
+      let outOfPocket = 0;
+      let reimbursed = 0;
+
+      state.transactions.forEach(t => {
+        const amt = Number(t.amount || 0);
+        const isCash = t.method === 'מזומן';
+
+        if (t.type === 'income' && t.status === 'paid') {
+          if (isCash) cash += amt; else bank += amt;
+        } else if (t.type === 'expense') {
+          if (t.status === 'open') {
+            openPayables += amt;
+          } else if (t.source === 'קופת הוועד') {
+            if (isCash) cash -= amt; else bank -= amt;
+          } else if (t.source === 'כיס פרטי') {
+            outOfPocket += amt;
+          }
+        } else if (t.type === 'reimburse') {
+          if (isCash) cash -= amt; else bank -= amt;
+          reimbursed += amt;
+        }
+      });
+
+      const mgmtNetCredits = (state.managerAdjustments || []).reduce((sum, a) => sum + Number(a.amount || 0), 0);
+      const owedToManager = outOfPocket + mgmtNetCredits - reimbursed;
+      const total = bank + cash;
+      const net = total - openPayables - owedToManager;
+      return { bank, cash, total, openPayables, outOfPocket, reimbursed, owedToManager, net };
+    }
+
+    function renderAll() {
+      const m = computeMetrics();
+      document.getElementById('kpiBank').textContent = `${m.bank.toLocaleString()} ₪`;
+      document.getElementById('kpiCash').textContent = `${m.cash.toLocaleString()} ₪`;
+      document.getElementById('kpiTotal').textContent = `${m.total.toLocaleString()} ₪`;
+      document.getElementById('kpiOpen').textContent = `${m.openPayables.toLocaleString()} ₪`;
+      document.getElementById('kpiManager').textContent = `${m.owedToManager.toLocaleString()} ₪`;
+      document.getElementById('kpiNet').textContent = `${m.net.toLocaleString()} ₪`;
+
+      document.getElementById('mgrOutOfPocket').textContent = `${m.outOfPocket.toLocaleString()} ₪`;
+      document.getElementById('mgrReimbursed').textContent = `${m.reimbursed.toLocaleString()} ₪`;
+      document.getElementById('mgrBalance').textContent = `${m.owedToManager.toLocaleString()} ₪`;
+
+      document.getElementById('setOpeningBank').value = state.settings.openingBank;
+      document.getElementById('setOpeningCash').value = state.settings.openingCash;
+      document.getElementById('setMonthlyFee').value = state.settings.monthlyFee;
+      document.getElementById('setMgmtFee').value = state.settings.mgmtFee;
+
+      renderLedger();
+      renderTenants();
+      populateTenantSelects();
+    }
+
+    function renderLedger() {
+      const fs = document.getElementById('filterStatus').value;
+      const ft = document.getElementById('filterType').value;
+      const q = (document.getElementById('searchLedger')?.value || '').trim().toLowerCase();
+      const tbody = document.getElementById('ledgerBody');
+      const list = [...state.transactions].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const filtered = list.filter(t => {
+        if (fs !== 'all' && t.status !== fs) return false;
+        if (ft !== 'all' && t.type !== ft) return false;
+        if (q) {
+          const hay = `${t.desc || ''} ${t.source || ''} ${t.method || ''} ${t.date || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">לא נמצאו תנועות תואמות.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => {
+        const isInc = t.type === 'income';
+        const isOpen = t.status === 'open';
+        const amtColor = isInc ? 'text-emerald-700' : (t.type === 'reimburse' ? 'text-purple-700' : 'text-rose-700');
+        const sign = isInc ? '+' : '-';
+        const statusBadge = isOpen
+          ? `<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded text-xs font-medium">טרם שולם</span>`
+          : `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs font-medium">שולם</span>`;
+
+        return `<tr class="${isOpen ? 'bg-amber-50/40' : ''}">
+          <td class="p-3 whitespace-nowrap">${t.date || ''}</td>
+          <td class="p-3 font-medium">${t.desc || ''}</td>
+          <td class="p-3">${statusBadge}</td>
+          <td class="p-3">${isOpen ? '—' : (t.method || '')}</td>
+          <td class="p-3">${isOpen ? '—' : (t.source || (isInc ? 'דייר' : ''))}</td>
+          <td class="p-3 font-bold ${amtColor} whitespace-nowrap">${sign}${Number(t.amount).toLocaleString()} ₪</td>
+          <td class="p-3 whitespace-nowrap flex gap-2 items-center">
+            ${isOpen ? `<button onclick="openMarkPaid('${t.id}')" class="bg-emerald-600 text-white px-2 py-1 rounded text-xs">סמן כשולם</button>` : ''}
+            <button onclick="openEditTx('${t.id}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2 py-1 rounded text-xs font-medium">ערוך</button>
+            <button onclick="deleteTx('${t.id}')" class="text-slate-400 hover:text-rose-600 text-xs">מחק</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function renderTenants() {
+      const tbody = document.getElementById('tenantsBody');
+      const q = (document.getElementById('searchTenants')?.value || '').trim().toLowerCase();
+      const filtered = state.tenants.filter(ten => {
+        if (!q) return true;
+        return `${ten.num || ''} ${ten.name || ''}`.toLowerCase().includes(q);
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">לא נמצאו דירות תואמות.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(ten => {
+        const fee = Number(ten.fee || state.settings.monthlyFee || 115);
+        const totalPaid = state.transactions
+          .filter(t => (t.type === 'income' && t.tenantId === ten.id) || (t.type === 'expense' && t.source === 'קיזוז דייר' && t.offsetTenantId === ten.id))
+          .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+        const months = Math.floor(totalPaid / fee);
+        const remainder = totalPaid % fee;
+        return `<tr>
+          <td class="p-3 font-bold">דירה ${ten.num}</td>
+          <td class="p-3">
+            <span id="name_span_${ten.id}" onclick="startInlineEdit('${ten.id}')" class="cursor-pointer hover:bg-blue-50 hover:text-blue-800 px-1.5 py-0.5 rounded transition" title="לחצי לעריכה מהירה">
+              ${ten.name} <span class="text-[10px] text-slate-400">✎</span>
+            </span>
+            <input id="name_input_${ten.id}" type="text" value="${(ten.name || '').replace(/"/g, '&quot;')}"
+              class="hidden border border-blue-400 rounded px-2 py-0.5 text-sm w-44 focus:outline-none focus:ring-2 focus:ring-blue-300"
+              onblur="saveInlineEdit('${ten.id}')"
+              onkeydown="if(event.key==='Enter') this.blur(); if(event.key==='Escape') cancelInlineEdit('${ten.id}');" />
+          </td>
+          <td class="p-3">${fee} ₪</td>
+          <td class="p-3 font-semibold text-emerald-700">${totalPaid.toLocaleString()} ₪</td>
+          <td class="p-3">${months} חודשים</td>
+          <td class="p-3 font-medium ${remainder > 0 ? 'text-blue-700' : 'text-slate-400'}">${remainder > 0 ? remainder + ' ₪ זכות' : '—'}</td>
+          <td class="p-3 whitespace-nowrap flex gap-2 items-center">
+            <button onclick="quickPayTenant('${ten.id}')" class="bg-emerald-600 text-white px-2.5 py-1 rounded text-xs">הזן תשלום</button>
+            <button onclick="openEditTenant('${ten.id}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded text-xs font-medium">ערוך</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function startInlineEdit(tid) {
+      document.getElementById(`name_span_${tid}`).classList.add('hidden');
+      const inp = document.getElementById(`name_input_${tid}`);
+      inp.classList.remove('hidden');
+      inp.focus();
+      inp.select();
+    }
+
+    function cancelInlineEdit(tid) {
+      const ten = state.tenants.find(t => t.id === tid);
+      document.getElementById(`name_input_${tid}`).value = ten ? ten.name : '';
+      document.getElementById(`name_input_${tid}`).classList.add('hidden');
+      document.getElementById(`name_span_${tid}`).classList.remove('hidden');
+    }
+
+    function saveInlineEdit(tid) {
+      const inp = document.getElementById(`name_input_${tid}`);
+      const newName = inp.value.trim();
+      const ten = state.tenants.find(t => t.id === tid);
+      if (ten && newName && newName !== ten.name) {
+        ten.name = newName;
+        saveToCloud();
+      } else {
+        cancelInlineEdit(tid);
+      }
+    }
+
+    function openEditTenant(tid) {
+      const ten = state.tenants.find(t => t.id === tid);
+      if (!ten) return;
+      document.getElementById('etId').value = ten.id;
+      document.getElementById('etNum').value = ten.num;
+      document.getElementById('etName').value = ten.name;
+      document.getElementById('etFee').value = ten.fee || state.settings.monthlyFee || 115;
+      openModal('editTenantModal');
+    }
+
+    function saveEditTenant() {
+      const tid = document.getElementById('etId').value;
+      const ten = state.tenants.find(t => t.id === tid);
+      if (!ten) return;
+      const num = document.getElementById('etNum').value.trim();
+      const name = document.getElementById('etName').value.trim();
+      const fee = Number(document.getElementById('etFee').value || 115);
+      if (!num || !name) return alert('יש למלא מספר דירה ושם');
+      ten.num = num;
+      ten.name = name;
+      ten.fee = fee;
+      closeModal('editTenantModal');
+      saveToCloud();
+    }
+
+    function deleteTenantFromModal() {
+      const tid = document.getElementById('etId').value;
+      if (!confirm('למחוק דירה זו מהרשימה? (התנועות ההיסטוריות יישארו בעו"ש)')) return;
+      state.tenants = state.tenants.filter(t => t.id !== tid);
+      closeModal('editTenantModal');
+      saveToCloud();
+    }
+
+    function openEditTx(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      document.getElementById('etxId').value = tx.id;
+      document.getElementById('etxDate').value = tx.date || todayStr();
+      document.getElementById('etxDesc').value = tx.desc || '';
+      document.getElementById('etxAmount').value = tx.amount || 0;
+      document.getElementById('etxStatus').value = tx.status || 'paid';
+      document.getElementById('etxMethod').value = tx.method || '';
+      document.getElementById('etxSource').value = tx.source || '';
+      openModal('editTxModal');
+    }
+
+    function saveEditTx() {
+      const id = document.getElementById('etxId').value;
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx) return;
+      tx.date = document.getElementById('etxDate').value || tx.date;
+      tx.desc = document.getElementById('etxDesc').value.trim();
+      tx.amount = Number(document.getElementById('etxAmount').value || 0);
+      tx.status = document.getElementById('etxStatus').value;
+      tx.method = document.getElementById('etxMethod').value;
+      tx.source = document.getElementById('etxSource').value.trim();
+      closeModal('editTxModal');
+      saveToCloud();
+    }
+
+    function populateTenantSelects() {
+      const opts = state.tenants.map(t => `<option value="${t.id}">דירה ${t.num} - ${t.name}</option>`).join('');
+      document.getElementById('incTenant').innerHTML = `<option value="">-- הכנסה כללית (לא משויכת לדירה) --</option>` + opts;
+      document.getElementById('expOffsetTenant').innerHTML = `<option value="">-- בחרי דירה לקיזוז --</option>` + opts;
+    }
+
+    function updateSmartCalc() {
+      const tid = document.getElementById('incTenant').value;
+      const amt = Number(document.getElementById('incAmount').value || 0);
+      const box = document.getElementById('smartCalcPreview');
+      if (!tid || amt <= 0) { box.classList.add('hidden'); return; }
+      const ten = state.tenants.find(t => t.id === tid);
+      const fee = Number(ten?.fee || state.settings.monthlyFee || 115);
+      const months = Math.floor(amt / fee);
+      const rem = amt % fee;
+      box.textContent = `חישוב לפי ${fee} ₪ לחודש: סוגר ${months} חודשים מלאים (${months * fee} ₪) + ${rem} ₪ עודף/יתרת זכות.`;
+      box.classList.remove('hidden');
+    }
+
+    function switchTab(name) {
+      ['ledger', 'tenants', 'manager', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name);
+        document.getElementById(`btn-${t}`).classList.toggle('active', t === name);
+      });
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+      if (id === 'expenseModal') document.getElementById('expDate').value = todayStr();
+      if (id === 'incomeModal') document.getElementById('incDate').value = todayStr();
+      if (id === 'reimburseModal') document.getElementById('rbDate').value = todayStr();
+    }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function toggleExpensePaidFields() {
+      const isOpen = document.getElementById('expStatus').value === 'open';
+      document.getElementById('expPaidFields').classList.toggle('hidden', isOpen);
+    }
+    function toggleOffsetTenant() {
+      const isOffset = document.getElementById('expSource').value === 'קיזוז דייר';
+      document.getElementById('expOffsetTenant').classList.toggle('hidden', !isOffset);
+    }
+
+    function submitExpense() {
+      const amount = Number(document.getElementById('expAmount').value);
+      const desc = document.getElementById('expDesc').value.trim();
+      const status = document.getElementById('expStatus').value;
+      if (!desc || !amount) return alert('יש למלא תיאור וסכום');
+      const source = document.getElementById('expSource').value;
+      const offsetTenantId = source === 'קיזוז דייר' ? document.getElementById('expOffsetTenant').value : '';
+      state.transactions.push({
+        id: 'tx_' + Date.now(),
+        date: document.getElementById('expDate').value || todayStr(),
+        type: 'expense',
+        desc,
+        amount,
+        status,
+        method: status === 'paid' ? document.getElementById('expMethod').value : '',
+        source: status === 'paid' ? source : '',
+        offsetTenantId
+      });
+      closeModal('expenseModal');
+      document.getElementById('expDesc').value = '';
+      document.getElementById('expAmount').value = '';
+      saveToCloud();
+    }
+
+    function submitIncome() {
+      const amount = Number(document.getElementById('incAmount').value);
+      if (!amount) return alert('יש להזין סכום');
+      const tid = document.getElementById('incTenant').value;
+      const ten = state.tenants.find(t => t.id === tid);
+      const note = document.getElementById('incNote').value.trim();
+      state.transactions.push({
+        id: 'tx_' + Date.now(),
+        date: document.getElementById('incDate').value || todayStr(),
+        type: 'income',
+        desc: ten ? `תשלום וועד - דירה ${ten.num} (${ten.name})${note ? ' - ' + note : ''}` : (note || 'הכנסה כללית'),
+        amount,
+        status: 'paid',
+        method: document.getElementById('incMethod').value,
+        source: ten ? `דירה ${ten.num}` : 'כללי',
+        tenantId: tid
+      });
+      closeModal('incomeModal');
+      document.getElementById('incAmount').value = '';
+      document.getElementById('incNote').value = '';
+      saveToCloud();
+    }
+
+    function quickPayTenant(tid) {
+      openModal('incomeModal');
+      document.getElementById('incTenant').value = tid;
+      updateSmartCalc();
+    }
+
+    function openMarkPaid(id) {
+      document.getElementById('mpId').value = id;
+      document.getElementById('mpDate').value = todayStr();
+      openModal('markPaidModal');
+    }
+
+    function confirmMarkPaid() {
+      const id = document.getElementById('mpId').value;
+      const tx = state.transactions.find(t => t.id === id);
+      if (tx) {
+        tx.status = 'paid';
+        tx.date = document.getElementById('mpDate').value || tx.date;
+        tx.method = document.getElementById('mpMethod').value;
+        tx.source = document.getElementById('mpSource').value;
+      }
+      closeModal('markPaidModal');
+      saveToCloud();
+    }
+
+    function deleteTx(id) {
+      if (!confirm('למחוק תנועה זו לצמיתות?')) return;
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveToCloud();
+    }
+
+    function submitTenant() {
+      const num = document.getElementById('tNum').value.trim();
+      const name = document.getElementById('tName').value.trim();
+      const fee = Number(document.getElementById('tFee').value || state.settings.monthlyFee || 115);
+      if (!num || !name) return alert('יש למלא מספר דירה ושם');
+      state.tenants.push({ id: 'ten_' + Date.now(), num, name, fee });
+      closeModal('tenantModal');
+      document.getElementById('tNum').value = '';
+      document.getElementById('tName').value = '';
+      saveToCloud();
+    }
+
+    function submitReimburse() {
+      const amount = Number(document.getElementById('rbAmount').value);
+      if (!amount) return alert('יש להזין סכום החזר');
+      state.transactions.push({
+        id: 'tx_' + Date.now(),
+        date: document.getElementById('rbDate').value || todayStr(),
+        type: 'reimburse',
+        desc: 'החזר הוצאות / דמי ניהול למנהלת',
+        amount,
+        status: 'paid',
+        method: document.getElementById('rbMethod').value,
+        source: 'קופת הוועד'
+      });
+      closeModal('reimburseModal');
+      document.getElementById('rbAmount').value = '';
+      saveToCloud();
+    }
+
+    function addMonthlyManagementFee() {
+      const mgmt = Number(state.settings.mgmtFee || 0);
+      const ownFee = Number(state.settings.monthlyFee || 0);
+      const net = mgmt - ownFee;
+      if (!confirm(`לזכות את כרטסת המנהלת בסכום נטו של ${net} ₪ (${mgmt} ₪ דמי ניהול פחות ${ownFee} ₪ וועד עצמי)?`)) return;
+      state.managerAdjustments.push({ id: 'adj_' + Date.now(), date: todayStr(), amount: net });
+      saveToCloud();
+    }
+
+    function saveSettings() {
+      state.settings.openingBank = Number(document.getElementById('setOpeningBank').value || 0);
+      state.settings.openingCash = Number(document.getElementById('setOpeningCash').value || 0);
+      state.settings.monthlyFee = Number(document.getElementById('setMonthlyFee').value || 115);
+      state.settings.mgmtFee = Number(document.getElementById('setMgmtFee').value || 0);
+      saveToCloud();
+      alert('ההגדרות נשמרו לענן!');
+    }
+
+    function exportToCSV() {
+      const headers = ['תאריך', 'סוג', 'תיאור', 'סטטוס', 'אמצעי תשלום', 'מקור מימון', 'סכום'];
+      const rows = state.transactions.map(t => [
+        t.date,
+        t.type === 'income' ? 'הכנסה' : (t.type === 'reimburse' ? 'החזר למנהלת' : 'הוצאה'),
+        `"${(t.desc || '').replace(/"/g, '""')}"`,
+        t.status === 'paid' ? 'שולם' : 'טרם שולם',
+        t.method || '',
+        t.source || '',
+        t.amount
+      ]);
+      const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `vaad_bayit_${todayStr()}.csv`;
+      a.click();
+    }
+
+    loadFromCloud();
+  </script>
+</body>
+</html>
