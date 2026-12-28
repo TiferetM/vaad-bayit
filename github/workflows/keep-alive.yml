@@ -1,0 +1,15 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    - cron: '0 8 */5 * *' # רץ אוטומטית כל 5 ימים ב-8 בבוקר
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        run: |
+          curl -f "https://bkijtfaaquzlubecxdax.supabase.co/rest/v1/vaad_data?id=eq.main&select=id" \
+          -H "apikey: sb_publishable_yifGZQpjxkYpint4tikA7A_Yz4RtVs_"
